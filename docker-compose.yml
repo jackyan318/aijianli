@@ -1,0 +1,132 @@
+services:
+  # Frontend - Next.js Web App
+  web:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.web
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=development
+      - DATABASE_URL=postgresql://postgres:postgres@db:5432/aijianli
+      - REDIS_URL=redis://redis:6379
+    depends_on:
+      - db
+      - redis
+    volumes:
+      - ./apps/web:/app/apps/web
+      - ./packages:/app/packages
+    networks:
+      - aijianli-network
+
+  # User Service - Node.js/Express
+  api-user:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.api-user
+    ports:
+      - "3001:3001"
+    environment:
+      - NODE_ENV=development
+      - PORT=3001
+      - DATABASE_URL=postgresql://postgres:postgres@db:5432/aijianli
+      - REDIS_URL=redis://redis:6379
+      - JWT_SECRET=dev-secret-change-in-production
+    depends_on:
+      - db
+      - redis
+    volumes:
+      - ./apps/api-user:/app/apps/api-user
+      - ./packages:/app/packages
+    networks:
+      - aijianli-network
+
+  # Resume Service - Python/FastAPI
+  api-resume:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.api-resume
+    ports:
+      - "3002:3002"
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://postgres:postgres@db:5432/aijianli
+      - REDIS_URL=redis://redis:6379
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - R2_ACCOUNT_ID=${R2_ACCOUNT_ID}
+      - R2_ACCESS_KEY_ID=${R2_ACCESS_KEY_ID}
+      - R2_SECRET_ACCESS_KEY=${R2_SECRET_ACCESS_KEY}
+      - R2_BUCKET_NAME=${R2_BUCKET_NAME}
+      - JWT_SECRET=dev-secret-change-in-production
+    depends_on:
+      - db
+      - redis
+    volumes:
+      - ./apps/api-resume:/app/apps/api-resume
+    networks:
+      - aijianli-network
+
+  # Payment Service - Node.js/Express
+  api-payment:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.api-payment
+    ports:
+      - "3003:3003"
+    environment:
+      - NODE_ENV=development
+      - PORT=3003
+      - DATABASE_URL=postgresql://postgres:postgres@db:5432/aijianli
+      - REDIS_URL=redis://redis:6379
+      - STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY}
+      - STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET}
+      - JWT_SECRET=dev-secret-change-in-production
+    depends_on:
+      - db
+      - redis
+    volumes:
+      - ./apps/api-payment:/app/apps/api-payment
+      - ./packages:/app/packages
+    networks:
+      - aijianli-network
+
+  # PostgreSQL Database
+  db:
+    image: postgres:15-alpine
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=aijianli
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - aijianli-network
+
+  # Redis Cache & Queue
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - aijianli-network
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  aijianli-network:
+    driver: bridge

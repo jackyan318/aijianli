@@ -1,0 +1,23 @@
+{
+  "name": "@aijianli/logger",
+  "version": "1.0.0",
+  "description": "Shared logging package for AI Resume Optimizer",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsup src/index.ts --format cjs,esm --dts",
+    "dev": "tsup src/index.ts --format cjs,esm --dts --watch",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "pino": "^8.18.0",
+    "pino-pretty": "^10.3.1",
+    "uuid": "^9.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.10.0",
+    "@types/uuid": "^9.0.0",
+    "tsup": "^8.0.1",
+    "typescript": "^5.3.0"
+  }
+}

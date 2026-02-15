@@ -1,0 +1,122 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String         @id @default(uuid())
+  email         String         @unique
+  passwordHash  String
+  name          String?
+  avatarUrl     String?
+  role          String         @default("free")
+  preferences   Json           @default("{}")
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  lastLoginAt   DateTime?
+
+  resumes       Resume[]
+  subscription  Subscription?
+
+  @@index([email])
+}
+
+model Resume {
+  id              String   @id @default(uuid())
+  userId          String
+  originalFilename String?
+  fileUrl         String
+  fileSize        Int?
+  status          String   @default("pending")
+  extractedData   Json?
+  metadata        Json     @default("{}")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  versions        ResumeVersion[]
+  suggestions     AISuggestion[]
+
+  @@index([userId])
+  @@index([status])
+}
+
+model ResumeVersion {
+  id            String   @id @default(uuid())
+  resumeId      String
+  versionNumber Int
+  content       Json
+  templateId    String   @default("professional")
+  isCurrent     Boolean  @default(true)
+  changeSummary String?
+  createdAt     DateTime @default(now())
+
+  resume        Resume   @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+  template      Template @relation(fields: [templateId], references: [id])
+
+  @@unique([resumeId, versionNumber])
+  @@index([resumeId])
+}
+
+model Template {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  displayName String
+  description String?
+  previewUrl  String?
+  config      Json     // Template configuration (colors, fonts, layout)
+  isPremium   Boolean  @default(false)
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  versions    ResumeVersion[]
+
+  @@index([isActive])
+}
+
+model AISuggestion {
+  id             String   @id @default(uuid())
+  resumeId       String
+  category       String
+  section        String?
+  originalText   String?
+  suggestedText  String
+  reason         String?
+  priority       Int      @default(5)
+  isApplied      Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  resume         Resume   @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+
+  @@index([resumeId])
+}
+
+model Subscription {
+  id                    String    @id @default(uuid())
+  userId                String    @unique
+  stripeSubscriptionId  String?   @unique
+  stripeCustomerId      String
+  plan                  String
+  status                String
+  amount                Float
+  currency              String    @default("USD")
+  currentPeriodStart    DateTime?
+  currentPeriodEnd      DateTime?
+  canceledAt            DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status])
+}

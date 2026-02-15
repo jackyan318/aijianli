@@ -1,0 +1,57 @@
+# Payment Service - Node.js/Express
+FROM node:20-alpine AS base
+
+# Install dependencies only when needed
+FROM base AS deps
+RUN apk add --no-cache libc6-compat
+WORKDIR /app
+
+# Copy package files
+COPY package.json pnpm-lock.yaml* ./
+COPY packages/shared/package.json ./packages/shared/
+COPY packages/eslint-config/package.json ./packages/eslint-config/
+COPY apps/api-payment/package.json ./apps/api-payment/
+
+# Install pnpm
+RUN npm install -g pnpm
+
+# Install dependencies
+RUN pnpm install --frozen-lockfile
+
+# Rebuild the source code only when needed
+FROM base AS builder
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY --from=deps /app/packages/shared/node_modules ./packages/shared/node_modules
+COPY --from=deps /app/apps/api-payment/node_modules ./apps/api-payment/node_modules
+
+COPY . .
+
+# Build shared packages
+RUN npm install -g pnpm
+RUN cd packages/shared && pnpm build
+
+# Build payment service
+WORKDIR /app/apps/api-payment
+RUN pnpm build
+
+# Production image
+FROM base AS runner
+WORKDIR /app
+
+ENV NODE_ENV=production
+
+RUN addgroup --system --gid 1001 nodejs
+RUN adduser --system --uid 1001 apiuser
+
+COPY --from=builder /app/apps/api-payment/dist ./dist
+COPY --from=builder /app/apps/api-payment/node_modules ./node_modules
+COPY --from=builder /app/packages/shared/dist ./packages/shared/dist
+
+USER apiuser
+
+EXPOSE 3003
+
+ENV PORT=3003
+
+CMD ["node", "dist/index.js"]
